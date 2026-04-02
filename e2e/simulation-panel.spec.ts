@@ -72,7 +72,8 @@ test.describe("1 — happy path", () => {
     const heading = page.getByText(/see it in action/i);
     await expect(heading).toBeVisible({ timeout: 10000 });
 
-    const rows = page.getByRole("row");
+    // Scope to experiment_rows table only (bg-slate-900 section) — drafted_input now also renders a table
+    const rows = page.locator(".bg-slate-900 table").getByRole("row");
     await expect(rows).toHaveCount(5);
 
     await expect(page.getByText(/by experiment 3/i)).toBeVisible();

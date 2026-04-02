@@ -22,7 +22,7 @@ const MOCK_CONVERSE_DONE = {
   data: {
     done: true,
     components: ["train"],
-    useCase: "tune my optimizer",
+    useCase: "reduce cart abandonment for small online shop",
     confidence: 0.9,
   },
   error: null,
@@ -79,7 +79,9 @@ test.describe("full happy path", () => {
 
     await page
       .getByRole("textbox", { name: "Describe your goal" })
-      .fill("I want to tune my optimizer settings");
+      .fill(
+        "I run a small online shop and want to understand why customers add items to their cart but don't complete the purchase — I get around 80 visitors a day",
+      );
     await page.getByRole("button", { name: "Analyze Goal" }).click();
 
     // ── Step 2: Questionnaire ──────────────────────────────────────────────
@@ -91,7 +93,9 @@ test.describe("full happy path", () => {
       page.getByRole("heading", { name: "What are you optimising?" }),
     ).toBeVisible({ timeout: 15000 });
 
-    await page.screenshot({ path: "qa/screenshots/happy-path-questionnaire.png" });
+    await page.screenshot({
+      path: "qa/screenshots/happy-path-questionnaire.png",
+    });
     await expect(page).toHaveScreenshot("happy-path-questionnaire.png");
 
     await page
@@ -104,7 +108,11 @@ test.describe("full happy path", () => {
     await page.waitForURL(/\/confirm/);
     expect(new URL(page.url()).pathname).toBe("/confirm");
 
-    await expect(page.getByText("tune my optimizer", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("reduce cart abandonment for small online shop", {
+        exact: true,
+      }),
+    ).toBeVisible();
 
     await page.screenshot({ path: "qa/screenshots/happy-path-confirm.png" });
     await expect(page).toHaveScreenshot("happy-path-confirm.png");

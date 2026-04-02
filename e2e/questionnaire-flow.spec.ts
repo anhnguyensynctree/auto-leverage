@@ -17,13 +17,14 @@ const MOCK_DONE = {
   data: {
     done: true,
     components: ["train"],
-    useCase: "tune my optimizer",
+    useCase: "reduce cart abandonment for small online shop",
     confidence: 0.85,
   },
   error: null,
 };
 
-const BASE_URL = "/questionnaire?intent=tune+my+optimizer";
+const BASE_URL =
+  "/questionnaire?intent=I+run+a+small+online+shop+and+want+to+understand+why+customers+add+items+to+their+cart+but+don%27t+complete+the+purchase+%E2%80%94+I+get+around+80+visitors+a+day";
 
 test.describe("1 — happy path", () => {
   test("initial load — renders question text and radio options", async ({
@@ -86,7 +87,9 @@ test.describe("1 — happy path", () => {
     const url = new URL(page.url());
     expect(url.pathname).toBe("/confirm");
     expect(url.searchParams.get("components")).toBe("train");
-    expect(url.searchParams.get("useCase")).toBe("tune my optimizer");
+    expect(url.searchParams.get("useCase")).toBe(
+      "reduce cart abandonment for small online shop",
+    );
   });
 });
 
@@ -104,9 +107,9 @@ test.describe("2 — error states", () => {
 
     await page.goto(BASE_URL);
 
-    await expect(
-      page.getByText(/something went wrong/i),
-    ).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/something went wrong/i)).toBeVisible({
+      timeout: 10000,
+    });
   });
 });
 
@@ -190,7 +193,9 @@ test.describe("5 — input edge", () => {
 });
 
 test.describe("visual QA — questionnaire", () => {
-  test("question loaded — question text and options visible", async ({ page }) => {
+  test("question loaded — question text and options visible", async ({
+    page,
+  }) => {
     await page.route("**/api/converse", (route) =>
       route.fulfill({
         status: 200,
@@ -230,7 +235,9 @@ test.describe("visual QA — questionnaire", () => {
       page.getByRole("heading", { name: "What are you optimising?" }),
     ).toBeVisible();
 
-    await page.locator("label", { hasText: "Learning rate" }).click({ force: true });
+    await page
+      .locator("label", { hasText: "Learning rate" })
+      .click({ force: true });
     await page.getByRole("button", { name: /next/i }).click();
     await page.waitForURL(/\/confirm/);
 
@@ -248,13 +255,17 @@ test.describe("visual QA — questionnaire", () => {
     );
 
     await page.goto(BASE_URL);
-    await expect(page.getByText(/something went wrong/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/something went wrong/i)).toBeVisible({
+      timeout: 10000,
+    });
 
     await page.screenshot({ path: "qa/screenshots/questionnaire-error.png" });
     await expect(page).toHaveScreenshot("questionnaire-error.png");
   });
 
-  test("empty state — no intent param, redirect or message", async ({ page }) => {
+  test("empty state — no intent param, redirect or message", async ({
+    page,
+  }) => {
     await page.goto("/questionnaire");
     await expect(
       page.getByText(/please describe your goal first/i),

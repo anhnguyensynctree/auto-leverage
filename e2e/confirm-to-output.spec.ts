@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const CONFIRM_URL =
-  "/confirm?components=prepare%2Ctrain&useCase=tune+my+model&confidence=0.8";
+  "/confirm?components=prepare%2Ctrain&useCase=reduce+cart+abandonment+for+small+online+shop&confidence=0.8";
 
 const MOCK_OUTPUT = {
   data: {
@@ -24,11 +24,15 @@ test.describe("1 — happy path", () => {
     await expect(page.getByText("Model Trainer")).toBeVisible();
   });
 
-  test("useCase display — tune my model visible on confirm page", async ({
+  test("useCase display — reduce cart abandonment for small online shop visible on confirm page", async ({
     page,
   }) => {
     await page.goto(CONFIRM_URL);
-    await expect(page.getByText("tune my model", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("reduce cart abandonment for small online shop", {
+        exact: true,
+      }),
+    ).toBeVisible();
   });
 
   test("confirm to output — navigates, shows guide steps and prompt", async ({
@@ -140,7 +144,9 @@ test.describe("visual QA — confirm and output", () => {
     await expect(page).toHaveScreenshot("confirm-output.png");
   });
 
-  test("error state — /api/output 500, error message visible", async ({ page }) => {
+  test("error state — /api/output 500, error message visible", async ({
+    page,
+  }) => {
     await page.route("**/api/output", (route) =>
       route.fulfill({
         status: 500,

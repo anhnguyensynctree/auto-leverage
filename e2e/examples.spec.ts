@@ -36,7 +36,7 @@ test.describe("examples page", () => {
       await expect(link).toBeVisible();
       await link.click();
 
-      await page.waitForURL(/^\//);
+      await expect(page).toHaveURL(/\/$/);
       expect(new URL(page.url()).pathname).toBe("/");
     });
   });
