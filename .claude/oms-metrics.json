@@ -403,5 +403,59 @@
     "passed": true,
     "fail_at": null,
     "cost_usd": null
+  },
+  {
+    "task_id": "TASK-052",
+    "slug": "auto-leverage",
+    "title": "Fix /api/simulate \u2014 use glmChat abstraction + domain-agnostic prompt",
+    "date": "2026-04-02T06:49:57.138738Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
+  },
+  {
+    "task_id": "TASK-053",
+    "slug": "auto-leverage",
+    "title": "Update simulation-panel E2E fixture to non-tech cart abandonment scenario",
+    "date": "2026-04-02T06:50:17.142586Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
+  },
+  {
+    "task_id": "TASK-054",
+    "slug": "auto-leverage",
+    "title": "Fix SimulationCard drafted_input rendering \u2014 plain table, not code block",
+    "date": "2026-04-02T06:52:48.305317Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
+  },
+  {
+    "task_id": "TASK-056",
+    "slug": "auto-leverage",
+    "title": "Build ExampleCard component and static examples data",
+    "date": "2026-04-02T06:53:15.388741Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
+  },
+  {
+    "task_id": "TASK-055",
+    "slug": "auto-leverage",
+    "title": "Diagnose /api/simulate 502 in production",
+    "date": "2026-04-02T07:00:35.567903Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
+  },
+  {
+    "task_id": "TASK-057",
+    "slug": "auto-leverage",
+    "title": "Build /examples page, home nav link, and E2E spec",
+    "date": "2026-04-02T07:05:17.663391Z",
+    "passed": true,
+    "fail_at": null,
+    "cost_usd": null
   }
 ]
