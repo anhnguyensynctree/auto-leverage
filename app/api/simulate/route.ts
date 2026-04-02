@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { glmChat } from "@/lib/llm-client";
 import {
   SimulationResult,
   getCacheKey,
@@ -11,19 +12,19 @@ interface ApiResponse {
   error: string | null;
 }
 
-const SYSTEM_PROMPT = `You generate realistic worked example simulations for AI researchers using autoresearch.
+const SYSTEM_PROMPT = `You generate realistic worked example simulations for experiment-loop optimization.
 Output ONLY valid JSON — no markdown fences, no explanation.
 Generate domain-appropriate, plausible values. Use plain English throughout — no filenames, no variable names, no CLI terms.
-The experiment_rows must have 4 rows.`;
+The experiment_rows must have exactly 4 rows.`;
 
 function buildUserPrompt(useCase: string, components: string[]): string {
   const compList = components.join(", ");
-  return `Use case: "${useCase || "language model training"}"
+  return `Domain: "${useCase || "general business process optimization"}"
 Components selected: ${compList}
 
 Generate a SimulationResult JSON with these exact fields:
-- drafted_input: a markdown table (2-4 rows, 2-3 columns) showing example input data relevant to the use case
-- metric: plain English sentence starting with "We'd watch" describing what improves each experiment
+- drafted_input: a markdown table (2-4 rows, 2-3 columns) showing example input data relevant to this domain
+- metric: plain English sentence starting with "We'd watch" describing what improves each experiment in this domain
 - experiment_rows: array of 4 objects with { experiment: number (1-4), result: string (a plausible metric value), status: string ("Improved" | "Best so far" | "No change" | "Slightly worse") }
 - outcome: a sentence starting with "By experiment" summarising the best result
 
@@ -85,51 +86,21 @@ export async function POST(
     }
   }
 
-  const apiKey = process.env.GLM_API_KEY;
-  if (!apiKey) {
-    console.error(
-      JSON.stringify({
-        endpoint: "/api/simulate",
-        errorType: "ConfigError",
-        message: "GLM_API_KEY not configured",
-        timestamp: new Date().toISOString(),
-      }),
-    );
-    return NextResponse.json(
-      { data: null, error: "GLM_API_KEY not configured" },
-      { status: 500 },
-    );
-  }
-
-  let glmResponse: Response;
+  let raw: string;
   try {
-    glmResponse = await fetch(
-      "https://open.bigmodel.cn/api/paas/v4/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: "glm-4-flash",
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            {
-              role: "user",
-              content: buildUserPrompt(useCase ?? "", components),
-            },
-          ],
-          temperature: 0.7,
-        }),
-      },
+    raw = await glmChat(
+      [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: buildUserPrompt(useCase ?? "", components) },
+      ],
+      { maxTokens: 600, timeoutMs: 12000 },
     );
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Network error";
+    const msg = err instanceof Error ? err.message : "GLM API error";
     console.error(
       JSON.stringify({
         endpoint: "/api/simulate",
-        errorType: "NetworkError",
+        errorType: "GlmApiError",
         message: msg,
         timestamp: new Date().toISOString(),
       }),
@@ -137,44 +108,8 @@ export async function POST(
     return NextResponse.json({ data: null, error: msg }, { status: 502 });
   }
 
-  if (!glmResponse.ok) {
-    console.error(
-      JSON.stringify({
-        endpoint: "/api/simulate",
-        errorType: "GlmApiError",
-        message: `GLM API error: ${glmResponse.status}`,
-        timestamp: new Date().toISOString(),
-      }),
-    );
-    return NextResponse.json(
-      { data: null, error: `GLM API error: ${glmResponse.status}` },
-      { status: 502 },
-    );
-  }
-
-  let raw: unknown;
   try {
-    raw = await glmResponse.json();
-  } catch {
-    console.error(
-      JSON.stringify({
-        endpoint: "/api/simulate",
-        errorType: "ParseError",
-        message: "Failed to parse GLM response",
-        timestamp: new Date().toISOString(),
-      }),
-    );
-    return NextResponse.json(
-      { data: null, error: "Failed to parse GLM response" },
-      { status: 502 },
-    );
-  }
-
-  try {
-    const content = (
-      raw as { choices: Array<{ message: { content: string } }> }
-    ).choices[0].message.content;
-    const parsed: SimulationResult = JSON.parse(content);
+    const parsed: SimulationResult = JSON.parse(raw);
     if (cacheKey) {
       setCached(cacheKey, parsed);
     }
