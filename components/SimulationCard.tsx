@@ -2,6 +2,83 @@
 
 import type { SimulationResult } from "@/lib/simulate-cache";
 
+function parseMarkdownTable(
+  raw: string,
+): { headers: string[]; rows: string[][] } | null {
+  const lines = raw
+    .trim()
+    .split("\n")
+    .map((l) => l.trim());
+  if (lines.length < 3) return null;
+
+  const parseCells = (line: string) =>
+    line
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((c) => c.trim());
+
+  const headers = parseCells(lines[0]);
+  const separator = lines[1];
+  // Separator row must contain only |, -, :, and spaces
+  if (!/^[\|:\- ]+$/.test(separator)) return null;
+
+  const rows = lines.slice(2).map(parseCells);
+  if (headers.length === 0 || rows.length === 0) return null;
+
+  return { headers, rows };
+}
+
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\|/g, " ")
+    .replace(/^\s*[-:]+\s*$/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function DraftedInputTable({ drafted_input }: { drafted_input: string }) {
+  const parsed = parseMarkdownTable(drafted_input);
+
+  if (!parsed) {
+    return (
+      <p className="text-[13px] text-slate-700 leading-relaxed">
+        {stripMarkdown(drafted_input)}
+      </p>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="border-b border-slate-200">
+            {parsed.headers.map((h) => (
+              <th
+                key={h}
+                className="text-left px-5 py-3 text-slate-500 font-semibold"
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {parsed.rows.map((row, i) => (
+            <tr key={i} className="border-b border-slate-100 last:border-0">
+              {row.map((cell, j) => (
+                <td key={j} className="px-5 py-3 text-slate-700">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function SimulationCard({
   drafted_input,
   metric,
@@ -19,11 +96,7 @@ export default function SimulationCard({
         <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-[0.08em] mb-3">
           Example input
         </p>
-        <div className="bg-slate-900 rounded-xl border-l-[3px] border-indigo-500 overflow-hidden">
-          <pre className="font-mono text-[12px] text-slate-200 leading-relaxed whitespace-pre-wrap break-words p-5">
-            <code>{drafted_input}</code>
-          </pre>
-        </div>
+        <DraftedInputTable drafted_input={drafted_input} />
       </div>
 
       {/* What gets tracked */}
