@@ -1,3 +1,23 @@
+## 2026-04-01T19:00Z | oms-all
+• FEATURE-007 elaborated into 2 tasks (TASK-056 + TASK-057) — queue validates clean, 7 tasks ready
+• TASK-056 split from 6-file violation into data+component (3 files) and page+nav+E2E (3 files)
+• No decision required — run /oms-work (simulation panel tasks first)
+Built: TASK-056 — ExampleCard component + static EXAMPLES data — delivers typed data layer and tested card for TASK-057 to consume
+Built: TASK-057 — /examples page + "See examples" nav link + E2E spec — visitors can see 4 domain examples before starting their own
+
+## 2026-04-01T18:00Z | task
+• 4 simulation panel tasks queued (TASK-052 to TASK-055)
+• Simulation panel broken in production: 502 from missing GLM_API_KEY + ML-biased prompts generating wrong content for retail users
+• No decision required — run /oms-work, start with TASK-055 (infra fix)
+Built: TASK-052–055 queued — domain-agnostic prompt, E2E fixture update, plain table rendering, Vercel env var fix
+
+## 2026-04-01T16:30Z | oms-work
+• Visual QA Baseline complete — 20 baseline PNGs committed, 40/40 E2E passing
+• All 6 browser specs retrofitted with page.screenshot() + toHaveScreenshot()
+• No decision required — run /oms-exec to plan next milestone
+Built: TASK-050 — home-entry, questionnaire-flow, confirm-to-output visual baselines — pixel regression coverage for core user flows
+Built: TASK-051 — simulation-panel, rate-limit, full-happy-path visual baselines — full app state coverage
+
 
 ## 2026-04-01T20:05Z | oms-work
 • All 9 tasks shipped — Quality & Resilience v1 complete
@@ -102,3 +122,14 @@ Built: TASK-033–035 (GLM resilience) — users see fewer errors; error rate vi
 Built: TASK-036–037 (output UX) — simulation lazy-loads, action CTA above prompt
 Built: TASK-038–039 (shareability) — share button copies URL, /api/output cached
 Built: TASK-040 (analytics) — 4 Vercel funnel events, no PII
+
+## 2026-04-02T00:00Z | oms-work
+- Production 502 fixed — glm-4-flash deprecated; GLM_MODEL env var now read from Vercel
+- /api/simulate refactored to glmChat() abstraction — retry/backoff + domain-agnostic prompt
+- SimulationCard drafted_input renders as HTML table, not code block — readable for non-technical users
+- /examples page live with 4 real-world ExampleCards (Retail, Finance, Service, Content)
+- No CEO action required
+Built: glmChat abstraction — all LLM calls now use shared retry/backoff via lib/llm-client.ts
+Built: SimulationCard HTML table — non-technical users see readable input data, not terminal output
+Built: /examples page — social proof entry point; 4 domains show the loop concept in context
+Built: See examples nav link — home page now routes to /examples

@@ -1,38 +1,39 @@
 # OMS Briefing
-Workflow: oms-work
-Date: 2026-04-01
+Workflow: work
+Date: 2026-04-02
 Project: auto-leverage
-Milestone: Quality & Resilience v1
 
-## TL;DR
-- All 9 tasks shipped: 9/9 passed, 0 stopped
-- 205 unit tests + 30/30 E2E — milestone gate clean
-- Production is now resilient: serverless-safe cache, exponential retry backoff, full E2E coverage
-- No decision required from CEO
+## What Happened
+Executed 6 queued tasks across two milestones: Simulation Panel (TASK-052-055) and Examples Page (TASK-056-057). Tasks ran in parallel worktrees. TASK-055 (infra-critical) diagnosed and fixed a production 502 — root cause was glm-4-flash hardcoded in /api/simulate; GLM deprecated that model. Fix deployed to Vercel; production returns 200. TASK-052 replaced the inline fetch with glmChat() abstraction and rewrote the system prompt to be domain-agnostic. Merge conflict resolved keeping TASK-052 abstraction (which subsumes the TASK-055 model fix). TASK-054 changed SimulationCard to render drafted_input as a clean HTML table. TASK-056/057 delivered /examples page with 4 real-world ExampleCards and a See examples nav link on home.
 
-## What Was Built
+## Queue State
+- Done: 57
+- Queued: 0
+- Blocked: 0
+- CTO-Stop: 0
 
-**E2E Coverage Completion (TASK-041–044)**
-Restructured all 4 E2E spec files into the 5-category skeleton (happy path, error states, empty state, auth edge, input edge). Added real error-path tests (500 from API → error UI visible), empty state guards (missing URL params → redirect), and input edge cases.
+## Milestone
+- Name: Simulation Panel + Examples Page
+- Progress: 6/6 tasks done (TASK-052-057)
+- Stage: complete
 
-**Rate Limit UX (TASK-045)**
-When the questionnaire hits a 429 from /api/converse, users now see a static output page using OUTPUT_TEMPLATES["all"] instead of a broken loading spinner. A "should be back in approximately N minutes" message appears, derived from the Retry-After header.
+## Product Direction
+auto-leverage is a conversion tool: visitors describe a goal, get a worked experiment-loop simulation, and see domain-appropriate examples. Queue is now empty; next phase focuses on distribution.
 
-**Upstash Redis Cache (TASK-046 + TASK-049)**
-Replaced module-scope Maps in lib/simulate-cache.ts and lib/output-cache.ts with Upstash Redis. Serverless functions no longer share in-memory state across invocations. Graceful degrade: if env vars absent or Redis throws, cache is a no-op. 15 unit tests covering all 5 cache scenarios.
+## Decisions Made
+- Kept glmChat abstraction over inline fetch — captures both GLM_MODEL fix and retry/backoff in one place
+- TASK-055 agent committed directly to master — policy violation flagged; acceptable for infra-critical 502 fix
+- Snapshot baselines regenerated — intentional UI changes from new table rendering and nav link addition
 
-**LLM Evaluation (TASK-047)**
-Side-by-side evaluation of GLM-5 vs Qwen 3.6. Verdict: Qwen does NOT qualify — domain accuracy failures and JSON formatting issues. Full writeup at docs/llm-evaluation.md.
-
-**GLM Backoff Hardening (TASK-048)**
-Replaced flat 500ms retry delay with exponential backoff (100ms base, 400ms cap) for 502/503 errors. Reduces retry pile-up during GLM outages.
+## Risks & Unresolved
+- TASK-055 agent bypassed branch workflow — add guardrails in next /oms-exec
+- /examples page not externally linked — discoverability zero until indexed or shared
 
 ## Task Quality
-All 9/9 tasks passed. No CTO-stops.
+- Passed: 6/6 validators passed
+- Failed: none
+- CTO-Stop: none
 
-## Skipped E2E Categories
-- Auth edge (4): N/A on all specs — no authentication in this product
-- Empty state (3): N/A on rate-limit spec — output always renders content
-
-## Next Milestone
-None planned. Run /oms-exec to plan the next milestone.
+## Strategic Options
+- new milestone: queue empty — /oms-exec to plan next milestone (distribution, SEO, share mechanics, auth)
+- product update: new external material — /oms update
