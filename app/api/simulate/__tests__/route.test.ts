@@ -86,11 +86,14 @@ describe("POST /api/simulate — success path", () => {
 
 describe("POST /api/simulate — GLM error paths", () => {
   it("returns { data: null, error } when GLM responds with non-200 status", async () => {
+    // glmChat retries on 429 (MAX_ATTEMPTS=2) — mock both calls
+    const resp429 = new Response(JSON.stringify({ error: "rate limit" }), {
+      status: 429,
+    });
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: "rate limit" }), { status: 429 }),
-      );
+      .mockResolvedValueOnce(resp429)
+      .mockResolvedValueOnce(resp429);
 
     const res = await POST(
       makeRequest({ useCase: "test", components: ["train"] }),
@@ -134,7 +137,7 @@ describe("POST /api/simulate — GLM error paths", () => {
     expect(json.error).toBe("ECONNREFUSED");
   });
 
-  it("returns 500 when GLM_API_KEY is not set", async () => {
+  it("returns 502 when GLM_API_KEY is not set (glmChat throws)", async () => {
     vi.stubEnv("GLM_API_KEY", "");
 
     const res = await POST(
@@ -142,7 +145,7 @@ describe("POST /api/simulate — GLM error paths", () => {
     );
     const json = await res.json();
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
     expect(json.data).toBeNull();
     expect(json.error).toMatch(/GLM_API_KEY/);
   });
