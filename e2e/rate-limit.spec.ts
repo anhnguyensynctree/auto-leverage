@@ -17,11 +17,11 @@ const RATE_LIMIT_429 = {
 
 // URL for normal (non-rate-limited) output
 const OUTPUT_URL =
-  "/output?components=train&useCase=tune+my+optimizer";
+  "/output?components=train&useCase=reduce+cart+abandonment+for+small+online+shop";
 
 // URL simulating a rate-limited redirect from questionnaire
 const RATE_LIMITED_URL =
-  "/output?components=prepare%2Ctrain%2Cprogram&useCase=tune+my+optimizer&rate_limited=1&resetMs=180000";
+  "/output?components=prepare%2Ctrain%2Cprogram&useCase=reduce+cart+abandonment+for+small+online+shop&rate_limited=1&resetMs=180000";
 
 test.describe("1 — happy path", () => {
   test("normal output page renders guide steps and prompt without rate-limit message", async ({
@@ -41,11 +41,15 @@ test.describe("1 — happy path", () => {
     await expect(
       page.getByText("Here is your prompt for autoresearch."),
     ).toBeVisible();
-    await expect(page.getByTestId("rate-limit-message")).not.toBeVisible().catch(() => {
-      // element may not exist at all — both are valid
-    });
+    await expect(page.getByTestId("rate-limit-message"))
+      .not.toBeVisible()
+      .catch(() => {
+        // element may not exist at all — both are valid
+      });
     // Confirm no rate-limit message text is present
-    await expect(page.getByText(/should be back/i)).not.toBeVisible().catch(() => {});
+    await expect(page.getByText(/should be back/i))
+      .not.toBeVisible()
+      .catch(() => {});
 
     await page.screenshot({ path: "qa/screenshots/rate-limit-absent.png" });
     await expect(page).toHaveScreenshot("rate-limit-absent.png");
@@ -85,7 +89,9 @@ test.describe("2 — error states (429 → redirect to output)", () => {
       }),
     );
 
-    await page.goto("/questionnaire?intent=tune+my+optimizer");
+    await page.goto(
+      "/questionnaire?intent=reduce+cart+abandonment+for+small+online+shop",
+    );
 
     // Should navigate to /output
     await expect(page).toHaveURL(/\/output/, { timeout: 8000 });
@@ -94,7 +100,9 @@ test.describe("2 — error states (429 → redirect to output)", () => {
     expect(url.searchParams.get("rate_limited")).toBe("1");
     expect(url.searchParams.get("resetMs")).toBe("60000");
     expect(url.searchParams.get("components")).toBe("prepare,train,program");
-    expect(url.searchParams.get("useCase")).toBe("tune my optimizer");
+    expect(url.searchParams.get("useCase")).toBe(
+      "reduce cart abandonment for small online shop",
+    );
   });
 
   test("rate-limited output page renders static content (no /api/output fetch)", async ({
@@ -149,7 +157,7 @@ test.describe("5 — input edge", () => {
 
   test("resetMs=0 clamps to minimum 1 minute", async ({ page }) => {
     await page.goto(
-      "/output?components=prepare%2Ctrain%2Cprogram&useCase=tune+my+optimizer&rate_limited=1&resetMs=0",
+      "/output?components=prepare%2Ctrain%2Cprogram&useCase=reduce+cart+abandonment+for+small+online+shop&rate_limited=1&resetMs=0",
     );
 
     await expect(page.getByTestId("rate-limit-message")).toBeVisible({

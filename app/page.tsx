@@ -1,3 +1,4 @@
+import Link from "next/link";
 import EntryForm from "@/components/EntryForm";
 
 export default function Home() {
@@ -7,6 +8,12 @@ export default function Home() {
         <span className="text-sm font-semibold tracking-widest text-on-surface-variant uppercase">
           auto-leverage
         </span>
+        <Link
+          href="/examples"
+          className="text-sm font-medium text-secondary hover:text-on-surface transition-colors"
+        >
+          See examples
+        </Link>
       </header>
 
       <main className="flex-grow w-full max-w-[640px] px-8 pt-10 md:pt-20 flex flex-col gap-12">

@@ -6,16 +6,17 @@ import type { SimulationResult } from "@/lib/simulate-cache";
 
 const FIXTURE: SimulationResult = {
   drafted_input:
-    "| Run | Layers | LR |\n|---|---|---|\n| A | 6 | 3e-4 |\n| B | 8 | 3e-4 |",
-  metric: "We'd watch val_bpb improve over each experiment",
+    "| Session | Items added | Completed |\n|---|---|---|\n| A | 3 | No |\n| B | 5 | Yes |",
+  metric:
+    "We'd track how many visitors who add items to cart go on to complete their purchase",
   experiment_rows: [
-    { experiment: 1, result: "0.997", status: "No change" },
-    { experiment: 2, result: "0.992", status: "Improved" },
-    { experiment: 3, result: "0.985", status: "Best so far" },
-    { experiment: 4, result: "0.987", status: "Slightly worse" },
+    { experiment: 1, result: "12%", status: "No change" },
+    { experiment: 2, result: "15%", status: "Improved" },
+    { experiment: 3, result: "21%", status: "Best so far" },
+    { experiment: 4, result: "19%", status: "Slightly worse" },
   ],
   outcome:
-    "By experiment 3, the model reached its best quality score of 0.985.",
+    "By experiment 3, cart completion reached its best rate of 21% — a 75% lift from the baseline.",
 };
 
 describe("SimulationCard", () => {
@@ -24,13 +25,25 @@ describe("SimulationCard", () => {
     expect(screen.getByText(/see it in action/i)).toBeInTheDocument();
   });
 
-  it('renders "Example input" sub-section with drafted_input', () => {
+  it('renders "Example input" sub-section as HTML table, not pre/code', () => {
     render(<SimulationCard {...FIXTURE} />);
     expect(screen.getByText(/example input/i)).toBeInTheDocument();
-    // Pre/code block may split text across nodes — check by container
-    const codeEl = document.querySelector("pre code");
-    expect(codeEl).not.toBeNull();
-    expect(codeEl!.textContent).toBe(FIXTURE.drafted_input);
+    expect(document.querySelector("pre")).toBeNull();
+    expect(document.querySelector("code")).toBeNull();
+    // Table headers from the fixture should be visible
+    expect(screen.getByRole("columnheader", { name: /session/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /items added/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /completed/i })).toBeInTheDocument();
+  });
+
+  it("renders non-table drafted_input as p not pre", () => {
+    const plain = "This is a plain text description with no table syntax.";
+    render(<SimulationCard {...FIXTURE} drafted_input={plain} />);
+    expect(document.querySelector("pre")).toBeNull();
+    expect(document.querySelector("code")).toBeNull();
+    expect(screen.getByText(plain)).toBeInTheDocument();
+    const pEl = screen.getByText(plain).closest("p");
+    expect(pEl).not.toBeNull();
   });
 
   it('renders "What gets tracked" sub-section with metric', () => {
@@ -54,18 +67,22 @@ describe("SimulationCard", () => {
 
   it("renders all 4 experiment rows", () => {
     render(<SimulationCard {...FIXTURE} />);
-    const rows = screen.getAllByRole("row");
-    // 1 header + 4 data rows
-    expect(rows).toHaveLength(5);
+    // Two tables: drafted_input (1 header + 2 rows) and experiment (1 header + 4 rows)
+    const tables = screen.getAllByRole("table");
+    expect(tables).toHaveLength(2);
+    // Experiment table is the second one
+    const experimentRows = within(tables[1]).getAllByRole("row");
+    expect(experimentRows).toHaveLength(5); // 1 header + 4 data rows
   });
 
   it("renders experiment row data correctly", () => {
     render(<SimulationCard {...FIXTURE} />);
-    const table = screen.getByRole("table");
-    expect(within(table).getByText("0.985")).toBeInTheDocument();
-    expect(within(table).getByText("Best so far")).toBeInTheDocument();
-    expect(within(table).getByText("0.997")).toBeInTheDocument();
-    expect(within(table).getByText("No change")).toBeInTheDocument();
+    const tables = screen.getAllByRole("table");
+    const experimentTable = tables[1];
+    expect(within(experimentTable).getByText("21%")).toBeInTheDocument();
+    expect(within(experimentTable).getByText("Best so far")).toBeInTheDocument();
+    expect(within(experimentTable).getByText("12%")).toBeInTheDocument();
+    expect(within(experimentTable).getByText("No change")).toBeInTheDocument();
   });
 
   it("renders outcome sentence", () => {

@@ -5,6 +5,20 @@
 
 ---
 
+## FEATURE-007: Examples Showcase Page
+Status: elaborated
+Milestone: Examples Page
+Type: product
+Departments: frontend-developer
+Research-gate: false
+Why: Visitors arrive at the home page with no context for what the experiment-loop concept looks like in practice. Without a concrete example, the value proposition is abstract and the entry form is intimidating. A showcase page with 4 curated, static examples — retail, finance, service, content — lets visitors see the output before they commit to typing anything.
+Exec-decision: Build a standalone /examples route with 4 hardcoded simulation examples across non-technical domains. No API calls, no GLM, no connection to the simulation product. Static data only. Add a "See examples" nav link to the home page header. Each card shows: domain badge, use case headline, example input table (clean HTML, no code block), what gets tracked, 4 experiment rows, outcome sentence. Clicking a card is not required in v1 — the page is read-only. New ExampleCard component is purpose-built for this page and is independent of SimulationCard.
+Acceptance: (1) /examples renders 4 cards, one per domain (retail, finance, service, content). (2) No API calls made on page load or interaction. (3) "See examples" link in home page header navigates to /examples. (4) "Start here" link on examples page navigates to /. (5) 2-column grid on desktop, single column on mobile. (6) No pre or code elements in any card's input section.
+Validation: product → cto
+Tasks: TASK-056, TASK-057
+
+---
+
 ## FEATURE-001: Autoresearch Content Analysis + Routing Taxonomy
 Status: elaborated
 Milestone: MVP — Questionnaire to Output
@@ -1604,3 +1618,352 @@ Verify: pnpm exec playwright test e2e/simulation-panel.spec.ts e2e/rate-limit.sp
 - **Model-hint:** sonnet
 - **File-count:** 1
 - **Depends:** none
+
+---
+
+## TASK-052: Fix /api/simulate — use glmChat abstraction + domain-agnostic prompt
+Status: done
+Feature: simulation-panel
+Milestone: Simulation Panel
+Department: Engineering
+Type: impl
+Depends: none
+Validation: backend-developer → cto
+Model-hint: qwen
+File-count: 1
+Infra-critical: false
+Context: app/api/simulate/route.ts, lib/llm-client.ts
+Activated: backend-developer
+Spec: |
+  app/api/simulate/route.ts has two bugs to fix:
+
+  1. WRONG MODEL: route.ts makes its own hardcoded fetch to GLM with
+     model: "glm-4-flash". Every other route uses glmChat() from
+     lib/llm-client.ts which reads process.env.GLM_MODEL ?? "glm-5" and
+     includes retry/backoff logic. The simulate route SHALL be refactored to
+     use glmChat() instead of its own fetch — removing the inline fetch block,
+     Authorization header handling, and glm-4-flash hardcode entirely.
+
+  2. BIASED SYSTEM PROMPT: SYSTEM_PROMPT says "for AI researchers using
+     autoresearch" which causes GLM to generate ML content (loss functions,
+     NBA scores) regardless of the user's actual useCase. The prompt SHALL
+     be rewritten to describe the experiment-loop concept for any domain,
+     using the useCase string to infer appropriate input data, metric, and
+     outcome language (retail, trading, logistics, scheduling, etc.).
+
+  After the refactor, the route SHALL:
+  - Call glmChat([{role:"system", content: SYSTEM_PROMPT}, {role:"user",
+    content: buildUserPrompt(useCase, components)}], {maxTokens: 600,
+    timeoutMs: 12000}) — same pattern as /api/output
+  - Parse the returned string as JSON (same as current content extraction)
+  - Preserve all existing error handling, cache logic, and response shape
+  - No other changes
+Scenarios:
+  - GIVEN app/api/simulate/route.ts | THEN no inline fetch to bigmodel.cn
+  - GIVEN app/api/simulate/route.ts | THEN imports glmChat from lib/llm-client
+  - GIVEN app/api/simulate/route.ts | THEN no occurrence of "glm-4-flash"
+  - GIVEN SYSTEM_PROMPT text | THEN no occurrence of "AI researcher" or "autoresearch"
+  - GIVEN useCase="reduce cart abandonment for small online shop" | WHEN POST /api/simulate | THEN drafted_input contains retail-relevant data
+  - GIVEN GLM_API_KEY not set | WHEN POST /api/simulate | THEN returns 500 with error message
+Artifacts:
+  - app/api/simulate/route.ts (modified — inline fetch replaced with glmChat, prompt rewritten)
+Produces: none
+Verify: grep -c "glm-4-flash\|AI researcher\|autoresearch" app/api/simulate/route.ts
+
+---
+Notes: branch: oms-work/task-052 — glmChat abstraction applied, domain-agnostic prompt
+
+## TASK-053: Update simulation-panel E2E fixture to non-tech cart abandonment scenario
+Status: done
+Feature: simulation-panel
+Milestone: Simulation Panel
+Department: Engineering
+Type: test
+Depends: none
+Validation: qa-engineer → cto
+Model-hint: qwen
+File-count: 1
+Infra-critical: false
+Context: e2e/simulation-panel.spec.ts
+Activated: qa-engineer
+Spec: |
+  e2e/simulation-panel.spec.ts SHALL be updated to use a non-technical cart
+  abandonment persona consistent with all other E2E specs in this project.
+
+  Changes required:
+  1. FIXTURE_RESPONSE.data.drafted_input — replace NBA game scores with a retail
+     table (product name, sessions, cart adds, completions)
+  2. FIXTURE_RESPONSE.data.metric — replace prediction accuracy with plain retail
+     metric: "We'd watch cart completion rate improve over each experiment"
+  3. FIXTURE_RESPONSE.data.experiment_rows[].result — replace accuracy % with
+     completion rates ("18%", "22%", "27%", "26%")
+  4. FIXTURE_RESPONSE.data.outcome — replace "prediction accuracy" with retail
+     outcome sentence
+  5. All useCase URL params: "NBA+team+performance+prediction" ->
+     "reduce+cart+abandonment+for+small+online+shop"
+  6. specialUseCase in input edge test: use non-ML special-char string
+     (e.g. "small shop: carts & checkouts — improve!")
+
+  All existing test assertions must continue to pass. No test logic changes —
+  only fixture data and URL param values.
+
+  Delete stale snapshots so they regenerate on next run:
+  - e2e/simulation-panel.spec.ts-snapshots/*.png
+Scenarios:
+  - GIVEN FIXTURE_RESPONSE in spec file | THEN no occurrence of "NBA", "Game", "Home Score", "Away Score"
+  - GIVEN all useCase URL params in file | THEN no occurrence of "NBA"
+  - GIVEN pnpm exec playwright test e2e/simulation-panel.spec.ts | THEN 0 failures
+  - GIVEN e2e/simulation-panel.spec.ts-snapshots/ | THEN new baselines committed after test run
+Artifacts:
+  - e2e/simulation-panel.spec.ts (modified — fixture data + useCase params updated)
+  - e2e/simulation-panel.spec.ts-snapshots/ (stale PNGs deleted — regenerated on run)
+Produces: none
+Verify: grep -c "NBA" e2e/simulation-panel.spec.ts
+
+---
+Notes: branch: oms-work/task-053 — NBA refs removed, cart abandonment fixture
+
+## TASK-054: Fix SimulationCard drafted_input rendering — plain table, not code block
+Status: done
+Feature: simulation-panel
+Milestone: Simulation Panel
+Department: Engineering
+Type: impl
+Depends: none
+Validation: frontend-developer → cto
+Model-hint: qwen
+File-count: 2
+Infra-critical: false
+Context: components/SimulationCard.tsx
+Activated: frontend-developer
+Spec: |
+  components/SimulationCard.tsx currently renders drafted_input inside a dark
+  bg-slate-900 pre/code terminal block. This reads as developer output to
+  non-technical users.
+
+  The drafted_input field contains a markdown table string. It SHALL be parsed
+  and rendered as a clean, readable HTML table.
+
+  Requirements:
+  - Parse the markdown table string into header + rows
+  - Render as a table element styled like the "Simulated run" section:
+    px-5 py-3 cells, border-b separators
+  - Use light background (bg-white or bg-slate-50), dark text (text-slate-700)
+  - Remove bg-slate-900, pre, code, and font-mono from the drafted_input section
+  - Section label "Example input" stays as-is
+  - If drafted_input cannot be parsed as a table: render as plain p with
+    markdown syntax stripped
+
+  The experiment_rows table is unchanged.
+
+  components/__tests__/SimulationCard.test.tsx already exists but SHALL be updated:
+  - Replace ML fixture data (val_bpb, Layers, LR) with cart abandonment fixture
+  - Remove the test that asserts pre/code is present (line 32) — replace with
+    assertion that NO pre or code element exists in the drafted_input section
+  - Add test: non-table drafted_input renders as p not pre
+Scenarios:
+  - GIVEN SimulationCard with markdown table drafted_input | THEN no pre or code element in DOM for that section
+  - GIVEN SimulationCard with markdown table drafted_input | THEN no bg-slate-900 class on drafted_input section
+  - GIVEN SimulationCard with non-table drafted_input | THEN renders as p not pre
+  - GIVEN pnpm exec playwright test e2e/simulation-panel.spec.ts | THEN 0 failures
+  - GIVEN vitest run components/__tests__/SimulationCard.test.tsx | THEN all tests pass
+Artifacts:
+  - components/SimulationCard.tsx (modified — drafted_input rendered as plain table)
+  - components/__tests__/SimulationCard.test.tsx (modified — fixture updated + pre/code assertion inverted)
+Produces: none
+Verify: grep -c "bg-slate-900" components/SimulationCard.tsx
+
+---
+Notes: branch: oms-work/task-054 — drafted_input renders as HTML table
+
+## TASK-055: Diagnose /api/simulate 502 in production
+Status: done
+Feature: simulation-panel
+Milestone: Simulation Panel
+Department: Engineering
+Type: impl
+Depends: none
+Validation: backend-developer → cto
+Model-hint: sonnet
+File-count: 1
+Infra-critical: true
+Context: app/api/simulate/route.ts, .vercel/project.json
+Activated: backend-developer
+Spec: |
+  /api/simulate SHALL return 200 in production. GLM_API_KEY is confirmed set
+  in Vercel, so the 502 has a different root cause that must be diagnosed.
+
+  Steps:
+  1. GET production canonical URL from Vercel API (targets.production.alias[0])
+  2. POST to production /api/simulate with valid body:
+       {"useCase":"reduce cart abandonment for small online shop","components":["train"]}
+  3. If 502: check Vercel function logs for the error type logged by route.ts
+     (NetworkError means GLM unreachable from Vercel; GlmApiError means key is
+     wrong/expired; ParseError means GLM returned non-JSON)
+  4. If NetworkError: GLM endpoint blocked from Vercel — add a fallback or
+     document that GLM is not reachable from Vercel's network
+  5. If GlmApiError: retrieve the actual GLM_API_KEY value from key-locations.md
+     and re-set it in Vercel env vars
+  6. Redeploy + re-test until 200
+
+  GLM API key location: project memory key-locations.md
+Scenarios:
+  - GIVEN POST to production /api/simulate with valid body | THEN status 200, data non-null
+  - GIVEN Vercel function logs for /api/simulate | THEN no errorType present
+  - GIVEN curl to production /api/simulate | THEN no 502 or 500 response
+Artifacts:
+  - app/api/simulate/route.ts (potentially modified if fallback needed)
+Produces: none
+Verify: curl -s -X POST $(vercel inspect --json 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('url',''))") /api/simulate -H "Content-Type: application/json" -d '{"useCase":"reduce cart abandonment","components":["train"]}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('PASS' if d.get('data') else f'FAIL: {d}')"
+
+---
+Notes: committed to master directly by agent — production 502 fixed, GLM_MODEL env var now used
+
+## TASK-056: Build ExampleCard component and static examples data
+Status: done
+Feature: FEATURE-007
+Milestone: Examples Page
+Department: Engineering
+Type: impl
+Depends: none
+Validation: frontend-developer → cto
+Model-hint: qwen
+File-count: 3
+Infra-critical: false
+Context: components/ExampleCard.tsx, lib/examples-data.ts
+Activated: frontend-developer
+Spec: |
+  TASK-056 SHALL deliver the data layer and ExampleCard component only.
+  The page, nav link, and E2E spec are in TASK-057 (depends on this task).
+
+  STATIC DATA — lib/examples-data.ts (new file):
+  Export EXAMPLES as a typed array of 4 objects, each with:
+    id, domain (string label), useCase (user-facing headline),
+    drafted_input (markdown table string), metric (string),
+    experiment_rows (array of {experiment, result, status}), outcome (string)
+
+  The 4 examples:
+  1. Retail — "I run a small online shop and want to reduce cart abandonment"
+     drafted_input: table of product | sessions | cart adds | completions
+     metric: "We'd watch cart completion rate improve over each experiment"
+     rows: 18% No change → 23% Improved → 28% Best so far → 26% Slightly worse
+     outcome: "By experiment 3, cart completion reached 28% — up from 18% baseline"
+
+  2. Finance — "I trade independently and want to improve my strategy win rate"
+     drafted_input: table of setup | trades taken | wins | losses
+     metric: "We'd watch win rate improve over each experiment"
+     rows: 41% No change → 46% Improved → 52% Best so far → 50% Slightly worse
+     outcome: "By experiment 3, win rate reached 52% — the clearest edge found"
+
+  3. Service — "I run a yoga studio and want more students to rebook after
+     their first session"
+     drafted_input: table of class type | first-timers | rebooked | drop-off
+     metric: "We'd watch rebooking rate improve over each experiment"
+     rows: 28% No change → 33% Improved → 41% Best so far → 39% Slightly worse
+     outcome: "By experiment 3, rebooking reached 41% — nearly 1 in 2 students"
+
+  4. Content — "I write a weekly newsletter and want to reduce unsubscribes
+     after the first email"
+     drafted_input: table of subject style | sends | opens | unsubscribes
+     metric: "We'd watch first-email unsubscribe rate fall over each experiment"
+     rows: 8.2% No change → 6.1% Improved → 4.3% Best so far → 4.9% Slightly worse
+     outcome: "By experiment 3, unsubscribes fell to 4.3% — less than half the start"
+
+  EXAMPLE CARD — components/ExampleCard.tsx (new file):
+  Standalone card component, NOT SimulationCard. Props: ExampleData object.
+  Layout:
+  - Domain badge (small pill — "Retail", "Finance", etc.) top-left
+  - Use case headline (text-[15px] font-semibold text-on-surface, 2 lines max)
+  - "Example input" label + markdown table parsed and rendered as a clean HTML
+    table (bg-white, text-slate-700, border-b separators) — no pre, no code block
+  - "What gets tracked" label + metric sentence
+  - Experiment table: same style as SimulationCard experiment_rows
+    (bg-slate-50, 4 rows, Experiment / Result / Status columns, StatusBadge colors)
+  - Outcome sentence in left-border accent block (border-l-[3px] border-indigo-500)
+  Card container: bg-white rounded-2xl border border-slate-200 shadow-sm p-6
+
+  UNIT TEST — components/__tests__/ExampleCard.test.tsx (new file):
+  Test the markdown table parser in ExampleCard:
+  - Valid 3-column table → renders <table> with correct headers and rows
+  - Valid 2-column table → renders correctly
+  - Non-table string → renders as <p>, no <pre> or <code>
+  - Table with pipe characters in cell content → does not break parse
+  - All 4 EXAMPLES from examples-data.ts render without throwing
+Scenarios:
+  - GIVEN ExampleCard with markdown table | THEN renders <table>, no pre or code in DOM
+  - GIVEN ExampleCard with non-table string | THEN renders <p>, no pre or code
+  - GIVEN all 4 EXAMPLES imported | THEN each renders without throwing
+  - GIVEN vitest run ExampleCard.test.tsx | THEN all table parse tests pass
+Artifacts:
+  - lib/examples-data.ts (created — static EXAMPLES array, 4 domains)
+  - components/ExampleCard.tsx (created — markdown table parser, no pre/code)
+  - components/__tests__/ExampleCard.test.tsx (created — table parse unit tests)
+Produces: ExampleData type + EXAMPLES array exported for use by TASK-057
+Verify: vitest run components/__tests__/ExampleCard.test.tsx
+Notes: branch: oms-work/task-056 — ExampleCard + examples-data created
+
+## TASK-057: Build /examples page, home nav link, and E2E spec
+Status: done
+Feature: FEATURE-007
+Milestone: Examples Page
+Department: Engineering
+Type: impl
+Depends: TASK-056
+Validation: frontend-developer → cto
+Model-hint: qwen
+File-count: 3
+Infra-critical: false
+Context: app/page.tsx, app/examples/page.tsx, e2e/examples.spec.ts
+Activated: frontend-developer
+Spec: |
+  TASK-057 SHALL deliver the /examples page, the "See examples" nav link on
+  the home page, and the E2E spec. Requires TASK-056 (ExampleCard + EXAMPLES
+  data) to be complete first.
+
+  EXAMPLES PAGE — app/examples/page.tsx (new file):
+  - Header: same style as home page — "auto-leverage" brand left, "Start here"
+    link right pointing to /
+  - Page title: "How the loop works in practice" (text-[24px] font-bold)
+  - Subtitle: "Four real-world scenarios — same idea, different domains."
+    (text-[15px] text-slate-500)
+  - Grid: 2 columns on md+, 1 column on mobile, gap-6
+  - Render all 4 ExampleCards imported from lib/examples-data.ts
+  - Footer: same "No account needed" style as home page
+
+  HOME PAGE NAV — app/page.tsx (modified):
+  Add "See examples" link to the existing header, right side (where output page
+  has "Start over"). Use Next.js Link, href="/examples", same text style as
+  other nav items: text-sm font-medium text-secondary hover:text-on-surface
+
+  E2E SPEC — e2e/examples.spec.ts (new file, required — new route):
+  Per testing rules, /examples is a new route and needs a 5-category spec.
+
+  1 — happy path: /examples renders 4 cards; "See examples" nav link on home
+    navigates to /examples; "Start here" on examples navigates to /.
+  // N/A (2 — error states): static page, no API calls, no error paths exist.
+  // N/A (3 — empty state): always renders 4 hardcoded cards, no empty path.
+  // N/A (4 — auth edge): no authentication in this product.
+  5 — input edge: mobile viewport (375px) cards stack single column; desktop
+    (1024px) renders 2-column grid; no pre or code element in any card.
+
+  Screenshots at key states:
+  - qa/screenshots/examples-loaded.png — initial render
+  - qa/screenshots/examples-mobile.png — 375px viewport
+  - qa/screenshots/examples-desktop.png — 1024px viewport
+  toHaveScreenshot() for each.
+Scenarios:
+  - GIVEN GET /examples | THEN page renders with 4 ExampleCard components
+  - GIVEN home page header | THEN "See examples" Link with href="/examples" visible
+  - GIVEN clicking "See examples" | THEN navigates to /examples
+  - GIVEN "Start here" link on /examples | THEN navigates to /
+  - GIVEN mobile viewport 375px | THEN cards stack in single column
+  - GIVEN desktop viewport 1024px | THEN cards render in 2-column grid
+  - GIVEN pnpm exec playwright test e2e/examples.spec.ts | THEN 0 failures
+Artifacts:
+  - app/examples/page.tsx (created — 2-col grid, header, footer)
+  - app/page.tsx (modified — "See examples" Link added to header)
+  - e2e/examples.spec.ts (created — 5-category spec with N/A comments, screenshots)
+Produces: none
+Verify: grep "See examples" app/page.tsx && grep "ExampleCard" app/examples/page.tsx && grep -c "test.describe" e2e/examples.spec.ts
+Notes: branch: oms-work/task-057 — /examples page, nav link, E2E spec
+
